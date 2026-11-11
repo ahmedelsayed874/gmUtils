@@ -25,7 +25,7 @@ class AndroidApplicationAndBaseApplication : Application() {
         Log.d("****", "global var count: $s")
         Log.d("****", "var val (zx)" +  app.globalVariables().retrieve("zx").toString())
 
-        app.messagingCenter().subscribeAlways(javaClass, "zxc") {name, data ->
+        app.messagingCenter().subscribeAlways(javaClass, "zxc") {_, name, data ->
             Log.d("****", "$name : $data")
         }
 

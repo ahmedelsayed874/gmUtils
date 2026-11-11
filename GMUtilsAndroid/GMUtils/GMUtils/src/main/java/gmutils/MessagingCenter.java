@@ -83,10 +83,32 @@ public class MessagingCenter {
     }
 
     public interface Observer {
-        void onObserve(String messageName, Object data);
+        void onObserve(String callerId, String messageName, Object data);
     }
 
     private final Map<MessageKey, Observer> observers = new HashMap<>();
+
+    //----------------------------------------------------------------------------------------------
+
+    public boolean hasSubscriptionFor(Object caller) {
+        String callerId = MessageKey.generateCallerId(caller);
+
+        for (MessageKey messageKey : observers.keySet()) {
+            if (messageKey.callerId.equals(callerId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public boolean hasSubscriptionFor(Object caller, String messageName) {
+        return observers.containsKey(new MessageKey(caller, messageName, true));
+    }
+
+    public boolean hasSubscriptionFor(Object caller, Class<?> dataType) {
+        return hasSubscriptionFor(caller, dataType.getName());
+    }
 
     //----------------------------------------------------------------------------------------------
 
@@ -109,10 +131,11 @@ public class MessagingCenter {
     //----------------------------------------------------------------------------------------------
 
     public void unsubscribe(Object caller) {
+        String callerId = MessageKey.generateCallerId(caller);
         List<MessageKey> messageKeys = new ArrayList<>();
 
         for (MessageKey messageKey : observers.keySet()) {
-            if (messageKey.callerId.equals(MessageKey.generateCallerId(caller))) {
+            if (messageKey.callerId.equals(callerId)) {
                 messageKeys.add(messageKey);
             }
         }
@@ -142,7 +165,7 @@ public class MessagingCenter {
         for (MessageKey it : observers.keySet()) {
             if (("" + it.messageName).equals(messageName)) {
                 Observer observer = observers.get(it);
-                if (observer != null) observer.onObserve(messageName, data);
+                if (observer != null) observer.onObserve(it.callerId, messageName, data);
 
                 if (!it.hasLongLife) {
                     //observers.remove(it);
