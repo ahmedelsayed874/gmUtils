@@ -10,13 +10,14 @@ class FilePicker {
     FileType? fileType,
     List<String>? allowedExtensions,
   }) async {
-    file_picker.PlatformFile? pickedFile =
-        await file_picker.FilePicker.pickFile(
-          type: allowedExtensions == null
-              ? _convertFileType(fileType)
-              : _convertFileType(FileType.custom),
-          allowedExtensions: allowedExtensions,
-        );
+    final result = await file_picker.FilePicker.pickFiles(
+      type: allowedExtensions == null
+          ? _convertFileType(fileType)
+          : _convertFileType(FileType.custom),
+      allowedExtensions: allowedExtensions,
+    );
+
+    final pickedFile = result?.files.firstOrNull;
 
     if (pickedFile?.path != null) {
       File file = File(pickedFile!.path!);
@@ -41,17 +42,19 @@ class FilePicker {
     FileType? fileType,
     List<String>? allowedExtensions,
   }) async {
-    List<file_picker.PlatformFile>? pickedFiles =
+    final result =
         await file_picker.FilePicker.pickFiles(
-          //allowMultiple: true,
+          allowMultiple: true,
           type: allowedExtensions == null
               ? _convertFileType(fileType)
               : _convertFileType(FileType.custom),
           allowedExtensions: allowedExtensions,
         );
 
-    if (pickedFiles.isNotEmpty == true) {
-      List<File> files = pickedFiles.map((file) => File(file.path!)).toList();
+    final pickedFiles = result?.files;
+
+    if (pickedFiles?.isNotEmpty == true) {
+      List<File> files = pickedFiles!.map((file) => File(file.path!)).toList();
       return files;
     } else {
       return [];
@@ -63,13 +66,14 @@ class FilePicker {
     required String fileName,
     required Uint8List? bytes,
   }) async {
-    Uri? outputFile = await file_picker.FilePicker.saveFile(
+    //Uri? outputFile = await file_picker.FilePicker.saveFile(
+    final result = await file_picker.FilePicker.saveFile(
       dialogTitle: pickerTitle,
       fileName: fileName,
       bytes: bytes ?? Uint8List(0),
     );
 
-    return outputFile;
+    return result == null ? null : Uri.parse(result);
   }
 
   file_picker.FileType _convertFileType(FileType? fileType) {
