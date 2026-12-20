@@ -27,7 +27,7 @@ class GMMain {
     required String? Function()? defaultFontFamily,
     required FcmRequirements? fcmRequirements,
     required NotificationsConfigurations? localNotificationsConfigurations,
-    Widget Function(Widget child)? appRoot,
+    Future<Widget> Function(Widget child)? appRoot,
     //Widget Function(Widget child)? startScreenWrapper,
     required Widget startScreen,
     Map<String, WidgetBuilder>? screensRoutes,
@@ -74,7 +74,7 @@ class GMMain {
       onInitialize: onInitialize,
     );
 
-    runApp(appRoot?.call(root) ?? root);
+    runApp((await appRoot?.call(root)) ?? root);
   }
 }
 
@@ -128,11 +128,9 @@ class App extends StatefulWidget {
   //============================================================================
 
   //region observer
-  static Map<
-    String /*category*/,
-    Map<String /*name*/, ObserverDelegate /*observer(name, args)*/>
-  >?
-  _observers;
+  static Map<String /*category*/,
+          Map<String /*name*/, ObserverDelegate /*observer(name, args)*/ >>?
+      _observers;
 
   static void addObserver({
     required String category,
@@ -209,8 +207,7 @@ class App extends StatefulWidget {
     });*/
     for (var log in Logs.allLogs) {
       log.print(
-        () =>
-            '\n'
+        () => '\n'
             '=============================='
             '[ NAVTO:: $screen ]'
             '==============================\n',
@@ -231,17 +228,17 @@ class App extends StatefulWidget {
             transitionDuration: const Duration(milliseconds: 500),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
-                  const begin = Offset(1.0, 0.0);
-                  const end = Offset.zero;
-                  final tween = Tween(
-                    begin: begin,
-                    end: end,
-                  ).chain(CurveTween(curve: Curves.ease));
-                  return SlideTransition(
-                    position: animation.drive(tween),
-                    child: child,
-                  );
-                },
+              const begin = Offset(1.0, 0.0);
+              const end = Offset.zero;
+              final tween = Tween(
+                begin: begin,
+                end: end,
+              ).chain(CurveTween(curve: Curves.ease));
+              return SlideTransition(
+                position: animation.drive(tween),
+                child: child,
+              );
+            },
 
             //
             pageBuilder: pageBuilder,
@@ -275,8 +272,7 @@ class App extends StatefulWidget {
     //navigationObserver?.navBack?.call(result);
     for (var log in Logs.allLogs) {
       log.print(
-        () =>
-            '\n'
+        () => '\n'
             '=============================='
             '[NAVBACK]'
             '=============================='
@@ -307,8 +303,7 @@ class App extends StatefulWidget {
     required String langCode,
   }) {
     Logs.print(
-      () =>
-          '[GMMain] App.changeAppLanguage(langCode: $langCode) ... '
+      () => '[GMMain] App.changeAppLanguage(langCode: $langCode) ... '
           'current is en? ${_appPreferences.langCode}',
     );
 
@@ -330,8 +325,7 @@ class App extends StatefulWidget {
     required bool? toLight,
   }) {
     Logs.print(
-      () =>
-          '[GMMain] App.changeAppAppearance(toLight: $toLight) ... '
+      () => '[GMMain] App.changeAppAppearance(toLight: $toLight) ... '
           'current is light? ${_appPreferences.isLightMode}',
     );
 
@@ -365,9 +359,8 @@ class _AppState extends State<App> {
       App._context = context;
     }
 
-    App._appPreferences.langCode ??= (Platform.localeName
-        .toLowerCase()
-        .substring(0, 2));
+    App._appPreferences.langCode ??=
+        (Platform.localeName.toLowerCase().substring(0, 2));
 
     App._appPreferences.isLightMode ??=
         MediaQuery.platformBrightnessOf(context) == Brightness.light;
@@ -376,71 +369,69 @@ class _AppState extends State<App> {
 
     //------------------------------------------------------------------------
 
-    final lightColors =
-        widget.appColors?.call(context, true) ??
+    final lightColors = widget.appColors?.call(context, true) ??
         AppColors.def(isLightMode: true);
-    final darkColors =
-        widget.appColors?.call(context, false) ??
+    final darkColors = widget.appColors?.call(context, false) ??
         AppColors.def(isLightMode: false);
     widget.appColors?.call(context, App.isLightTheme);
 
     theme(AppColors colors) => ThemeData(
-      primarySwatch: colors.primarySwatch,
-      scaffoldBackgroundColor: colors.background,
-      //bottomAppBarTheme: BottomAppBarTheme(color: colors.toolbar),
-      bottomAppBarTheme: BottomAppBarThemeData(color: colors.toolbar),
-      cardTheme: CardTheme.of(
-        context,
-      ).copyWith(color: colors.card, surfaceTintColor: colors.card),
-      hintColor: colors.hint,
-      // iconTheme: colors.isLightMode ? null : IconThemeData(color: colors.black,),
-      inputDecorationTheme: InputDecorationTheme(
-        hintStyle: AppTheme.defaultTextStyle(
-          textColor: colors.hint,
-          fontWeight: FontWeight.normal,
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ButtonStyle(
-          backgroundColor: WidgetStatePropertyAll(colors.primary),
-          textStyle: WidgetStatePropertyAll(
-            AppTheme.defaultTextStyle(
-              textColor: colors.primaryVariant,
-              fontWeight: FontWeight.w600,
+          primarySwatch: colors.primarySwatch,
+          scaffoldBackgroundColor: colors.background,
+          //bottomAppBarTheme: BottomAppBarTheme(color: colors.toolbar),
+          bottomAppBarTheme: BottomAppBarThemeData(color: colors.toolbar),
+          cardTheme: CardTheme.of(
+            context,
+          ).copyWith(color: colors.card, surfaceTintColor: colors.card),
+          hintColor: colors.hint,
+          // iconTheme: colors.isLightMode ? null : IconThemeData(color: colors.black,),
+          inputDecorationTheme: InputDecorationTheme(
+            hintStyle: AppTheme.defaultTextStyle(
+              textColor: colors.hint,
+              fontWeight: FontWeight.normal,
             ),
           ),
-          foregroundColor: WidgetStatePropertyAll(colors.primaryVariant),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-          ),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-          ),
-        ),
-      ),
-      colorScheme: colors.isLightMode
-          ? ColorScheme.light(
-              primary: colors.primary,
-              secondary: colors.primary,
-              background: colors.background,
-              surface: colors.background,
-            )
-          : ColorScheme.dark(
-              primary: colors.primary,
-              secondary: colors.primary,
-              background: colors.background,
-              surface: colors.background,
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(colors.primary),
+              textStyle: WidgetStatePropertyAll(
+                AppTheme.defaultTextStyle(
+                  textColor: colors.primaryVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              foregroundColor: WidgetStatePropertyAll(colors.primaryVariant),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+              ),
             ),
-      brightness: colors.isLightMode ? Brightness.light : Brightness.dark,
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: colors.background,
-        surfaceTintColor: colors.background,
-      ),
-    );
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: ButtonStyle(
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+              ),
+            ),
+          ),
+          colorScheme: colors.isLightMode
+              ? ColorScheme.light(
+                  primary: colors.primary,
+                  secondary: colors.primary,
+                  background: colors.background,
+                  surface: colors.background,
+                )
+              : ColorScheme.dark(
+                  primary: colors.primary,
+                  secondary: colors.primary,
+                  background: colors.background,
+                  surface: colors.background,
+                ),
+          brightness: colors.isLightMode ? Brightness.light : Brightness.dark,
+          bottomSheetTheme: BottomSheetThemeData(
+            backgroundColor: colors.background,
+            surfaceTintColor: colors.background,
+          ),
+        );
 
     return MaterialApp(
       title: widget.appName?.call(context) ?? '',
@@ -450,8 +441,8 @@ class _AppState extends State<App> {
       themeMode: App._appPreferences.isLightMode == null
           ? ThemeMode.system
           : (App._appPreferences.isLightMode!
-                ? ThemeMode.light
-                : ThemeMode.dark),
+              ? ThemeMode.light
+              : ThemeMode.dark),
       //
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -535,8 +526,7 @@ class _StarterWidgetState extends State<_StarterWidget> {
   @override
   Widget build(BuildContext context) {
     Logs.print(
-      () =>
-          '[GMMain] _StarterWidgetState.build() '
+      () => '[GMMain] _StarterWidgetState.build() '
           '---> startScreen: ${widget.startScreen}',
     );
 
@@ -548,8 +538,7 @@ class _StarterWidgetState extends State<_StarterWidget> {
         widget.measurements?.call(context) ?? AppMeasurement.def();
 
     var isLight = App.isLightTheme;
-    var appColors =
-        widget.appColors?.call(context, isLight) ??
+    var appColors = widget.appColors?.call(context, isLight) ??
         AppColors.def(isLightMode: isLight);
 
     //init app theme
@@ -688,8 +677,7 @@ extension GMRouter on BuildContext {
     GMRouterOption? option,
     LogsManager? logger,
   }) async {
-    log() =>
-        '\n'
+    log() => '\n'
         'GMRouter.go>=============================='
         '[ $path / option: ${option?.name} / arguments: $arguments]'
         '==============================\n';
@@ -743,8 +731,7 @@ extension GMRouter on BuildContext {
   //---------------------------------------
 
   void back([result, LogsManager? logger]) {
-    log() =>
-        '\n'
+    log() => '\n'
         'GMRouter.pop>==============================\n'
         '[ result: $result ]\n'
         '==============================\n';
