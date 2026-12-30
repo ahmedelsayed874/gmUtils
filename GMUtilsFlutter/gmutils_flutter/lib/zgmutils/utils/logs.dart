@@ -156,6 +156,19 @@ class Logs {
 
   static core.Future<core.bool> get hasLogs => _hasLogs(null);
 
+  ///deletes the public and private log files of all log sets
+  static core.Future<void> deleteAllLogFiles() async {
+    for (var dir in [
+      await _defLogs.publicLogsDir,
+      await _defLogs.privateLogsDir,
+    ]) {
+      if (dir == null || !dir.existsSync()) continue;
+      for (var entity in dir.listSync(followLinks: false)) {
+        entity.deleteSync(recursive: true);
+      }
+    }
+  }
+
   static core.Future<core.bool> _hasLogs(core.bool? fromPublicLogs) async {
     for (var value in allLogs) {
       final dir = fromPublicLogs == null

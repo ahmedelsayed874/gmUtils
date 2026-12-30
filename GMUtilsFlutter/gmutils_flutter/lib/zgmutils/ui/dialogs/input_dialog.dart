@@ -158,7 +158,7 @@ class InputDialog {
 
     do {
       try {
-        return _show(context);
+        return await _show(context);
       } catch (e) {
         b = await Future.delayed(const Duration(milliseconds: 500), () {
           if (--_tries == 0) {

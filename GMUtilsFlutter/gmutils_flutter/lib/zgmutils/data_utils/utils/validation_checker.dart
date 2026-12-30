@@ -192,10 +192,16 @@ class PasswordValidator extends Validator {
   final int _minimumPasswordLength;
   final bool shouldBeComplex;
 
+  ///the new password must differ from them (checked if [shouldBeComplex])
+  final String? currentPassword;
+  final String? userName;
+
   PasswordValidator({
     required this.password,
     int minimumPasswordLength = 6,
     this.shouldBeComplex = false,
+    this.currentPassword,
+    this.userName,
     StringSet? fieldName,
   })  : _fieldName = fieldName,
         _minimumPasswordLength = minimumPasswordLength,
@@ -204,6 +210,27 @@ class PasswordValidator extends Validator {
   @override
   Result<bool> validate() {
     if (shouldBeComplex) {
+      if (currentPassword != null && password == currentPassword) {
+        return Result(
+          false,
+          message: StringSet(
+            'The new password must be different from the current password',
+            'يجب أن تختلف كلمة المرور الجديدة عن كلمة المرور الحالية',
+          ),
+        );
+      }
+
+      final un = userName?.trim().toLowerCase() ?? '';
+      if (un.isNotEmpty && password.trim().toLowerCase() == un) {
+        return Result(
+          false,
+          message: StringSet(
+            'The new password must be different from the user name',
+            'يجب أن تختلف كلمة المرور الجديدة عن اسم المستخدم',
+          ),
+        );
+      }
+
       return isPasswordStrong(password)
           ? Result(true)
           : Result(
@@ -212,18 +239,18 @@ class PasswordValidator extends Validator {
                 //en
                 'Enter a stronger password which have to follow those rules:\n'
                     '   - At least $minimumPasswordLength characters long.\n'
-                    '   - Contains at least one uppercase letter.\n'
-                    '   - Contains at least one lowercase letter.\n'
-                    '   - Contains at least one digit.\n'
-                    '   - Contains at least one special character.',
+                    '   - Contains at least one uppercase English letter (A-Z).\n'
+                    '   - Contains at least one lowercase English letter (a-z).\n'
+                    '   - Contains at least one number (0-9).\n'
+                    '   - Contains at least one symbol, such as ! @ # \$ % (a space does not count).',
 
                 //ar
                 'ادخل كلمة مرور قوية والتي يجب ان تتبع القواعد التالية:\n'
                     '- تحتوي على $minimumPasswordLength حروف على الأقل.\n'
-                    '- تحتوى على حرف كبير على الأقل.\n'
-                    '- تحتوي على حرف صغير على الأقل.\n'
-                    '- تحتوي على رقم واحد على الأقل.\n'
-                    'تحتوي على رمز خاص واحد على الأقل.',
+                    '- تحتوى على حرف إنجليزي كبير (A-Z) على الأقل.\n'
+                    '- تحتوي على حرف إنجليزي صغير (a-z) على الأقل.\n'
+                    '- تحتوي على رقم واحد (0-9) على الأقل.\n'
+                    '- تحتوي على رمز واحد على الأقل مثل ! @ # \$ % (المسافة لا تُحتسب).',
               ),
             );
     }
@@ -260,14 +287,15 @@ class PasswordValidator extends Validator {
     // - Contains at least one uppercase letter (?=.*[A-Z])
     // - Contains at least one lowercase letter (?=.*[a-z])
     // - Contains at least one digit (?=.*\d)
-    // - Contains at least one special character (?=.*[!@#\$%^&*()_+=-])
+    // - Contains at least one symbol, i.e. any character that is not a letter
+    //   (of any language), a digit or a space (?=.*[^\p{L}\p{N}\s])
 
     //final String pattern = r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#\$%^&*()_+=-]).{8,}$';
     final String pattern =
-        r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#\$%^&*()_+=-]).{' +
+        r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\p{L}\p{N}\s]).{' +
             len.toString() +
             r',}$';
-    final RegExp regExp = RegExp(pattern);
+    final RegExp regExp = RegExp(pattern, unicode: true);
     return regExp.hasMatch(password);
   }
 

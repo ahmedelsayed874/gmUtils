@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -194,15 +195,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
   @override
   Widget build(BuildContext context) {
     if (widget.hasToolbar) {
-      var rw = MyRootWidget.withToolbar(
-          widget.toolbarTitle ?? '',
-          actions: widget.allowOpenLinkExternal ? [
-            IconButton(
-              onPressed: () => Launcher().openUrl(widget.url),
-              icon: const Icon(Icons.open_in_browser),
-            ),
-          ] : null,
-      );
+      var rw = MyRootWidget.withToolbar(widget.toolbarTitle ?? '');
       rw.setScreenPadding(
         top: 0,
         bottom: 0,
@@ -210,6 +203,17 @@ class _WebViewScreenState extends State<WebViewScreen> {
         right: 0,
       );
       rw.setBody(body(context));
+
+      if (widget.allowOpenLinkExternal) {
+        rw.setupToolbar(
+          actions: [
+            IconButton(
+              onPressed: () => Launcher().openUrl(widget.url),
+              icon: const Icon(Icons.open_in_browser),
+            ),
+          ],
+        );
+      }
 
       return rw.build();
     }
@@ -323,7 +327,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
           WebViewController.fromPlatformCreationParams(params);
 
       if (controllerX.platform is AndroidWebViewController) {
-        AndroidWebViewController.enableDebugging(true);
+        AndroidWebViewController.enableDebugging(kDebugMode);
         (controllerX.platform as AndroidWebViewController)
             .setMediaPlaybackRequiresUserGesture(false);
       }

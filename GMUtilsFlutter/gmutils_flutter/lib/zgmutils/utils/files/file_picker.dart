@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-///file_picker: ^11.0.2
+///file_picker: ^13.6.3
 import 'package:file_picker/file_picker.dart' as file_picker;
 
 ///https://pub.dev/packages/file_picker
@@ -10,14 +10,12 @@ class FilePicker {
     FileType? fileType,
     List<String>? allowedExtensions,
   }) async {
-    final result = await file_picker.FilePicker.pickFiles(
+    final pickedFile = await file_picker.FilePicker.pickFile(
       type: allowedExtensions == null
           ? _convertFileType(fileType)
           : _convertFileType(FileType.custom),
       allowedExtensions: allowedExtensions,
     );
-
-    final pickedFile = result?.files.firstOrNull;
 
     if (pickedFile?.path != null) {
       File file = File(pickedFile!.path!);
@@ -42,23 +40,18 @@ class FilePicker {
     FileType? fileType,
     List<String>? allowedExtensions,
   }) async {
-    final result =
-        await file_picker.FilePicker.pickFiles(
-          allowMultiple: true,
-          type: allowedExtensions == null
-              ? _convertFileType(fileType)
-              : _convertFileType(FileType.custom),
-          allowedExtensions: allowedExtensions,
-        );
+    //v13+: pickFiles() always allows multiple selection, returns [] on cancel
+    final pickedFiles = await file_picker.FilePicker.pickFiles(
+      type: allowedExtensions == null
+          ? _convertFileType(fileType)
+          : _convertFileType(FileType.custom),
+      allowedExtensions: allowedExtensions,
+    );
 
-    final pickedFiles = result?.files;
-
-    if (pickedFiles?.isNotEmpty == true) {
-      List<File> files = pickedFiles!.map((file) => File(file.path!)).toList();
-      return files;
-    } else {
-      return [];
-    }
+    return pickedFiles
+        .where((file) => file.path != null)
+        .map((file) => File(file.path!))
+        .toList();
   }
 
   Future<Uri?> openSaveDialog({
@@ -66,14 +59,12 @@ class FilePicker {
     required String fileName,
     required Uint8List? bytes,
   }) async {
-    //Uri? outputFile = await file_picker.FilePicker.saveFile(
-    final result = await file_picker.FilePicker.saveFile(
+    //v13+: saveFile() returns the saved file's Uri directly
+    return await file_picker.FilePicker.saveFile(
       dialogTitle: pickerTitle,
       fileName: fileName,
       bytes: bytes ?? Uint8List(0),
     );
-
-    return result == null ? null : Uri.parse(result);
   }
 
   file_picker.FileType _convertFileType(FileType? fileType) {

@@ -9,6 +9,7 @@ import '../../utils/collections/string_set.dart';
 import '../../utils/logs.dart';
 import '../utils/mappable.dart';
 import '../utils/result.dart';
+import 'log_redactor.dart';
 import 'web_response.dart';
 import 'web_url.dart';
 
@@ -536,7 +537,7 @@ class WebRequestExecutor {
             '\n',
             '<[RESULT WILL RETURN FROM CACHE]>',
             '\n',
-            'cachedResponse: ${cache?.response}',
+            'cachedResponse: ${url.hideResponseInLogs ? LogRedactor.mask : cache?.response}',
             '\n',
           ]);
 
@@ -559,7 +560,7 @@ class WebRequestExecutor {
         var response = await run();
         code = response.statusCode;
 
-        return _resolveResponse(
+        return await _resolveResponse(
           url,
           response,
           statusCode: code,
@@ -637,11 +638,11 @@ class WebRequestExecutor {
           '\n',
           'code: $statusCode',
           '\n',
-          'response: ${response.body}',
+          'response: ${url.hideResponseInLogs ? LogRedactor.mask : LogRedactor.text(response.body)}',
           '\n',
           'error: ${response.reasonPhrase}',
           '\n',
-          'headers: ${response.headers}',
+          'headers: ${LogRedactor.headers(response.headers)}',
           '\n',
           'numberOfTries: $tries',
           '\n',
@@ -696,8 +697,10 @@ class WebRequestExecutor {
     }
 
     if (responseObj != null) {
-      responseObj.httpCode = statusCode;
-      responseObj.responseHeader = response.headers;
+      responseObj = responseObj.copy(
+        httpCode: statusCode,
+        responseHeader: response.headers,
+      );
 
       cache?.set(responseObj);
       _removeExpiredCaches();
@@ -710,6 +713,12 @@ class WebRequestExecutor {
 
       if (encodingBodyException != null || encodingErrorException != null) {
         Logs.get(url.logsName).print(() {
+          //a parsing exception quotes parts of the body
+          if (url.hideResponseInLogs) {
+            return 'WebRequestExecutor._resolveResponse '
+                '--> Exception on parsing endpoint: ${url.endPoint}';
+          }
+
           String m = 'WebRequestExecutor._resolveResponse '
               '--> Exception on parsing endpoint: ${url.endPoint}\n';
 
@@ -944,7 +953,7 @@ class ResponseInterceptorReturn<T> {
   final WebResponse<T> response;
   final bool finalReturn;
 
-  ResponseInterceptorReturn(this.response, [this.finalReturn = false]);
+  ResponseInterceptorReturn(this.response, {this.finalReturn = false});
 }
 
 typedef ResponseInterceptor<T> = Future<ResponseInterceptorReturn<T>> Function(

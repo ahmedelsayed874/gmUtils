@@ -2,12 +2,12 @@ import '../utils/mappable.dart';
 import 'web_url.dart';
 
 class WebResponse<DATA> {
-  Url? url;
-  DATA? data;
-  String? error;
-  String? rawResponse;
-  int? httpCode;
-  Map<String, String>? responseHeader;
+  final Url? url;
+  final DATA? data;
+  final String? error;
+  final String? rawResponse;
+  final int? httpCode;
+  final Map<String, String>? responseHeader;
 
   WebResponse({
     required this.url,
@@ -22,7 +22,9 @@ class WebResponse<DATA> {
     required this.url,
     required this.data,
     this.responseHeader,
-  }) : httpCode = 200;
+  })  : error = null,
+        rawResponse = null,
+        httpCode = 200;
 
   WebResponse.failed({
     required this.url,
@@ -30,13 +32,30 @@ class WebResponse<DATA> {
     required this.rawResponse,
     required this.httpCode,
     this.responseHeader,
-  });
+  }) : data = null;
 
   //bool get isSuccess => httpCode == 200;
   bool get isSuccess => ((httpCode ?? 0) ~/ 100) == 2;
 
   bool get isConnectionFailed =>
       (httpCode == 0 || httpCode == 100 || httpCode == null);
+
+  WebResponse<DATA> copy({
+    Url? url,
+    DATA? data,
+    String? error,
+    String? rawResponse,
+    int? httpCode,
+    Map<String, String>? responseHeader,
+  }) =>
+      WebResponse<DATA>(
+        url: url ?? this.url,
+        data: data ?? this.data,
+        error: error ?? this.error,
+        rawResponse: rawResponse ?? this.rawResponse,
+        httpCode: httpCode ?? this.httpCode,
+        responseHeader: responseHeader ?? this.responseHeader,
+      );
 
   @override
   String toString() {

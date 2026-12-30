@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../utils/mappable.dart';
+import 'log_redactor.dart';
 import 'web_response.dart';
 
 ///RDT: Response Data Type
@@ -18,6 +19,9 @@ abstract class Url<RDT> {
 
   final String? logsName;
   final List<ObscureLogOption>? obscureLogOptions;
+
+  ///override it with true for sensitive data, to never log the response body
+  bool get hideResponseInLogs => false;
 
   Url({
     required this.domain,
@@ -95,8 +99,9 @@ abstract class Url<RDT> {
     }
     //
     else {
-      final responseObj = WebResponseMapper(responseMapper!).from(data);
-      responseObj.url = this;
+      final responseObj = WebResponseMapper(responseMapper!).from(data).copy(
+            url: this,
+          );
 
       /*//to do remove
       print(
@@ -109,7 +114,7 @@ abstract class Url<RDT> {
         "\n---> responseObj: ${responseObj.toString()}",
       );*/
 
-      return responseObj as WebResponse<RDT>;
+      return responseObj;
 
       /*return WebResponse<RDT>(
         url: responseObj.url,
@@ -172,8 +177,8 @@ abstract class Url<RDT> {
   }
 
   Map? _obscureMap(Map? m) {
-    if (obscureLogOptions == null || m == null) return m;
-    final obscureLogOptionsMap = _obscureLogOptionsMap!;
+    if (m == null) return m;
+    final obscureLogOptionsMap = _obscureLogOptionsMap ?? {};
 
     Map h = {};
 
@@ -189,6 +194,10 @@ abstract class Url<RDT> {
         else {
           h[key] = '$value';
         }
+      }
+      //
+      else if (value != null && LogRedactor.isSecret(key)) {
+        h[key] = LogRedactor.mask;
       }
       //
       else if (value is Map) {
@@ -228,8 +237,6 @@ abstract class Url<RDT> {
   get obscuredQueries => _obscureMap(queries);
 
   String get obscuredUriAsString {
-    if (obscureLogOptions == null) return uriAsString;
-
     var url = '$domain$fragments$endPoint';
 
     final _obscuredQueries = obscuredQueries;
@@ -246,8 +253,7 @@ abstract class Url<RDT> {
   }
 
   Uri get obscuredUri => Uri.parse(
-        Uri.encodeFull(
-            obscureLogOptions == null ? uriAsString : obscuredUriAsString),
+        Uri.encodeFull(obscuredUriAsString),
       );
 
   @override
@@ -256,8 +262,8 @@ abstract class Url<RDT> {
         'domain: $domain,\n'
         'fragments: $fragments,\n'
         'endPoint: $endPoint,\n'
-        'headers: $headers,\n'
-        'queries: $queries'
+        'headers: $obscuredHeaders,\n'
+        'queries: $obscuredQueries'
         '}';
   }
 }
@@ -508,7 +514,7 @@ class _DataUrl<RDT> extends Url<RDT> {
     var t = super.toString();
     t = t.substring(0, t.length - 1);
     t += ',\n'
-        'params: $params,\n'
+        'params: $obscuredParams,\n'
         'asJson: $asJson'
         '}';
     return t;
@@ -1107,7 +1113,7 @@ class MultiPartRequestUrl<RDT> extends Url<RDT> {
           'fileMimeType: ${file.mimeType},\n';
     }
 
-    t += 'formFields: $formFields';
+    t += 'formFields: $obscuredFormFields';
     t += '}';
     return t;
   }

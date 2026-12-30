@@ -20,7 +20,6 @@ import 'package:gmutils_flutter/zgmutils/ui/widgets/_root_widget.dart';
 import 'package:gmutils_flutter/zgmutils/ui/widgets/image_viewer_screen.dart';
 import 'package:gmutils_flutter/zgmutils/utils/calculations.dart';
 import 'package:gmutils_flutter/zgmutils/utils/date_op.dart';
-import 'package:gmutils_flutter/zgmutils/utils/images/image_cropper.dart';
 import 'package:gmutils_flutter/zgmutils/utils/images/image_picker.dart';
 import 'package:gmutils_flutter/zgmutils/utils/launcher.dart';
 
@@ -78,7 +77,7 @@ class _UserProfileScreenState extends BaseState<UserProfileScreen>
       var userAccount = screenDriver.desiredUserAccount;
 
       if (userAccount?.isTeacher == true || userAccount?.isStudent == true) {
-        List<DropdownActionProperties> actions =[];
+        List<DropdownActionProperties> actions = [];
 
         actions.insert(
           0,
@@ -100,7 +99,7 @@ class _UserProfileScreenState extends BaseState<UserProfileScreen>
     if (userAccount == null) return;
 
     if (action.text == Res.strings.statistics) {
-        //todo
+      //todo
     }
   }
 
@@ -257,7 +256,9 @@ class _UserProfileScreenState extends BaseState<UserProfileScreen>
         children.add(titleValuePairWidget(
           title: Res.strings.emailAddress,
           value: userAccount.email ?? Res.strings.not_set_yet,
-          valueTextColor: userAccount.email?.isNotEmpty == true ? null : Res.themes.colors.hint,
+          valueTextColor: userAccount.email?.isNotEmpty == true
+              ? null
+              : Res.themes.colors.hint,
         ));
 
         children.add(Divider(color: Res.themes.colors.secondary));
@@ -266,7 +267,9 @@ class _UserProfileScreenState extends BaseState<UserProfileScreen>
         children.add(titleValuePairWidget(
           title: Res.strings.phoneNumber,
           value: userAccount.mobile ?? Res.strings.not_set_yet,
-          valueTextColor: userAccount.mobile?.isNotEmpty == true ? null : Res.themes.colors.hint,
+          valueTextColor: userAccount.mobile?.isNotEmpty == true
+              ? null
+              : Res.themes.colors.hint,
           actionIcon: screenDriver.isAuthUserProfile
               ? null
               : (userAccount.mobile == null ? null : Icons.call),
@@ -286,7 +289,8 @@ class _UserProfileScreenState extends BaseState<UserProfileScreen>
         value: userAccount.gender == null
             ? Res.strings.not_set_yet
             : (userAccount.isMale ? Res.strings.male : Res.strings.female),
-        valueTextColor: userAccount.gender == null ? Res.themes.colors.hint : null,
+        valueTextColor:
+            userAccount.gender == null ? Res.themes.colors.hint : null,
       ));
 
       children.add(Divider(color: Res.themes.colors.secondary));
@@ -563,11 +567,12 @@ class _UserProfileScreenState extends BaseState<UserProfileScreen>
     if (file != null) {
       var toolbarTitle = screenDriver.userFullName ?? Res.strings.appName;
 
-      var croppedFile = await ImageCropper().cropImage(
-        imageFile: file,
-        toolbarTitle: toolbarTitle,
-        toolbarColor: null,
-      );
+      // var croppedFile = await ImageCropper().cropImage(
+      //   imageFile: file,
+      //   toolbarTitle: toolbarTitle,
+      //   toolbarColor: null,
+      // );
+      var croppedFile = file;
       if (croppedFile != null) {
         completeChangeProfilePhoto(croppedFile);
       } else {
@@ -616,13 +621,9 @@ class _UserProfileScreenState extends BaseState<UserProfileScreen>
     );
   }
 
-  void openEmailEditorScreen() async {
+  void openEmailEditorScreen() async {}
 
-  }
-
-  void openChatTextingScreen() async {
-
-  }
+  void openChatTextingScreen() async {}
 
   //---------------------------------------------------------------------------
 
@@ -666,8 +667,8 @@ class _UserProfileScreenState extends BaseState<UserProfileScreen>
       actions: [
         MessageDialogActionButton('Yes / نعم', action: () {
           if (App.changeAppLanguage(
-              context: context,
-              langCode: App.isEnglish ? 'ar' : 'en',
+            context: context,
+            langCode: App.isEnglish ? 'ar' : 'en',
           )) {
             HomeScreen.show();
           } else {

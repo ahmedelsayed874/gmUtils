@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart' as shared_pref;
 import '../../utils/date_op2.dart';
 import '../../gm_main.dart';
 import '../../utils/logs.dart';
-import '../utils/data_security.dart';
+import '../utils/device_data_security.dart';
 import '../utils/mappable.dart';
 
 abstract class IAccount {
@@ -26,6 +26,12 @@ abstract class IAccountStorage<Account extends IAccount> {
     String username,
     String password,
   );
+
+  ///keeps the account in memory only, until the second factor (OTP) is verified
+  void holdPendingAccount(Account account, String username, String password);
+
+  ///saves the account which was held by [holdPendingAccount]
+  Future<bool> confirmPendingAccount(Account account);
 
   Future<bool> saveUserNameAndPassword(String username, String newPassword);
 
@@ -57,6 +63,10 @@ class AccountStorage<Account extends IAccount>
   static IAccount? cached_account;
   static String? cached_username;
 
+  //static: every data source instance creates its own AccountStorage
+  static String? _pendingUsername;
+  static String? _pendingPassword;
+
   AccountStorage(super.accountMapper);
 
   Future<shared_pref.SharedPreferences> get _prefs async {
@@ -74,14 +84,13 @@ class AccountStorage<Account extends IAccount>
   ) async {
     var pref = await _prefs;
 
+    _clearPending();
     cached_account = account;
     cached_username = username;
 
     var accountJson = jsonEncode(accountMapper.toMap(account));
 
-    var accountJsonEnc = await _enc(accountJson);
-
-    var b1 = await pref.setString(KEY_ACCOUNT, accountJsonEnc);
+    var b1 = await _write(KEY_ACCOUNT, accountJson);
     var b2 = await saveUserNameAndPassword(username, password);
 
     await pref.setString(
@@ -97,17 +106,33 @@ class AccountStorage<Account extends IAccount>
   }
 
   @override
+  void holdPendingAccount(Account account, String username, String password) {
+    cached_account = account;
+    _pendingUsername = username;
+    _pendingPassword = password;
+  }
+
+  @override
+  Future<bool> confirmPendingAccount(Account account) async {
+    final username = _pendingUsername;
+    final password = _pendingPassword;
+    if (username == null || password == null) return updateAccount(account);
+    return saveAccount(account, username, password);
+  }
+
+  static void _clearPending() {
+    _pendingUsername = null;
+    _pendingPassword = null;
+  }
+
+  @override
   Future<bool> saveUserNameAndPassword(
     String username,
     String password,
   ) async {
     cached_username = username;
 
-    var pref = await _prefs;
-
-    var userNameEnc = await _enc(username);
-
-    var b2 = await pref.setString(KEY_USER_NAME, userNameEnc);
+    var b2 = await _write(KEY_USER_NAME, username);
     var b3 = await updatePassword(password);
 
     return b2 && b3;
@@ -115,10 +140,7 @@ class AccountStorage<Account extends IAccount>
 
   @override
   Future<bool> updatePassword(String newPassword) async {
-    var pref = await _prefs;
-    var passwordEnc = await _enc(newPassword);
-    var b3 = await pref.setString(KEY_PASSWORD, passwordEnc);
-    return b3;
+    return _write(KEY_PASSWORD, newPassword);
   }
 
   @override
@@ -136,16 +158,14 @@ class AccountStorage<Account extends IAccount>
   @override
   Future<Account?> get account async {
     if (cached_account == null) {
-      var pref = await _prefs;
-      var accountJsonEnc = pref.getString(KEY_ACCOUNT);
-      if (accountJsonEnc != null && accountJsonEnc.isNotEmpty) {
-        var accountJson = await _dec(accountJsonEnc);
+      var accountJson = await _read(KEY_ACCOUNT);
+      if (accountJson != null) {
         var map = jsonDecode(accountJson);
         try {
           cached_account = accountMapper.fromMap(map);
         } catch (e) {
           Logs.print(() =>
-              'AccountStorage.get account ---> Exception $e ----> at parsing account data ($map)');
+              'AccountStorage.get account ---> Exception $e ----> at parsing account data');
         }
       }
     }
@@ -159,34 +179,14 @@ class AccountStorage<Account extends IAccount>
 
   @override
   Future<String?> getUserName() async {
-    var pref = await _prefs;
-
-    var un = pref.getString(KEY_USER_NAME);
-    cached_username = null;
-
-    if (un != null && un.isNotEmpty) {
-      un = await _dec(un);
-
-      cached_username = un;
-
-      return un;
-    }
-
-    return null;
+    var un = await _read(KEY_USER_NAME);
+    cached_username = un;
+    return un;
   }
 
   @override
   Future<String?> getPassword() async {
-    var pref = await _prefs;
-
-    var pw = pref.getString(KEY_PASSWORD);
-
-    if (pw != null && pw.isNotEmpty) {
-      pw = await _dec(pw);
-      return pw;
-    }
-
-    return null;
+    return _read(KEY_PASSWORD);
   }
 
   //----------------------------------------------------------------------------
@@ -203,6 +203,7 @@ class AccountStorage<Account extends IAccount>
   Future<bool> clear() async {
     var pref = await _prefs;
 
+    _clearPending();
     cached_account = null;
     cached_username = null;
 
@@ -232,16 +233,45 @@ class AccountStorage<Account extends IAccount>
 
   //----------------------------------------------------------------------------
 
-  DataSecurity? _dataSecurity;
+  final _security = DeviceDataSecurity();
 
-  Future<String> _enc(String text) async {
-    _dataSecurity ??= DataSecurity();
-
-    return await _dataSecurity!.encrypt(text);
+  Future<bool> _write(String key, String text) async {
+    var pref = await _prefs;
+    try {
+      return await pref.setString(key, await _security.encrypt(text));
+    } catch (e) {
+      //never save it unprotected, the user will login again on the next launch
+      Logs.print(() => 'AccountStorage._write($key) ---> Exception $e');
+      await pref.remove(key);
+      return false;
+    }
   }
 
-  Future<String> _dec(String encString) async {
-    _dataSecurity ??= DataSecurity();
-    return _dataSecurity!.decrypt(encString);
+  ///returns null if there is no saved value, or it can't be decrypted
+  Future<String?> _read(String key) async {
+    var pref = await _prefs;
+    var saved = pref.getString(key);
+    if (saved == null || saved.isEmpty) return null;
+
+    String text;
+    try {
+      text = await _security.decrypt(saved);
+    } catch (e) {
+      Logs.print(() => 'AccountStorage._read($key) ---> Exception $e');
+      return null;
+    }
+
+    //saved by an older app version (fixed key)
+    if (DeviceDataSecurity.isLegacy(saved)) {
+      try {
+        var encrypted = await _security.encrypt(text);
+        //skip if it was changed or cleared meanwhile
+        if (pref.getString(key) == saved) await pref.setString(key, encrypted);
+      } catch (e) {
+        Logs.print(() => 'AccountStorage._read($key) ---> Exception $e');
+      }
+    }
+
+    return text;
   }
 }
